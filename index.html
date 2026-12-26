@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snake</title>
+<style>
+:root{--bg:#173f35;--board:#b9d66a;--ink:#10261f;--food:#c2334d;--text:#f3f7e8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:600 18px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px}
+h1{margin:0;font-size:32px}
+canvas{width:min(92vw,60vh,420px);aspect-ratio:1;background:var(--board);border:6px solid var(--ink);touch-action:none}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:8px}
+button{height:56px;border:0;border-radius:8px;background:var(--board);color:var(--ink);font:inherit;font-size:22px;touch-action:manipulation}
+#up{grid-column:2}#left{grid-column:1}
+</style>
+</head>
+<body>
+<h1>Snake</h1>
+<div id="info" aria-live="polite"></div>
+<canvas id="c" width="400" height="400"></canvas>
+<div class="pad">
+<button id="up" aria-label="Up">▲</button>
+<button id="left" aria-label="Left">◀</button><button id="down" aria-label="Down">▼</button><button id="right" aria-label="Right">▶</button>
+</div>
+<script>
+const g=document.getElementById('c').getContext('2d'),info=document.getElementById('info'),N=20;
+const D={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+let snake,dir,queue,food,score,best=0,state;
+try{best=+localStorage.getItem('snakeBest')||0}catch(e){}
+function reset(){snake=[[9,10],[8,10],[7,10]];dir=D.right;queue=[];score=0;state='ready';place();draw()}
+function place(){const free=[];for(let x=0;x<N;x++)for(let y=0;y<N;y++)if(!snake.some(s=>s[0]==x&&s[1]==y))free.push([x,y]);food=free[Math.floor(Math.random()*free.length)]}
+function turn(n){
+  if(state=='over'){reset();return}
+  const last=queue[queue.length-1]||dir,d=D[n];
+  if(queue.length<2&&d[0]!=-last[0]&&d[1]!=-last[1])queue.push(d);
+  state='play';
+}
+function step(){
+  if(state!='play')return;
+  dir=queue.shift()||dir;
+  const h=[snake[0][0]+dir[0],snake[0][1]+dir[1]],eat=food&&h[0]==food[0]&&h[1]==food[1];
+  const body=eat?snake:snake.slice(0,-1);
+  if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||body.some(s=>s[0]==h[0]&&s[1]==h[1])){state='over';draw();return}
+  snake.unshift(h);
+  if(eat){score++;if(score>best){best=score;try{localStorage.setItem('snakeBest',best)}catch(e){}}place()}else snake.pop();
+  if(!food)state='over';
+  draw();
+}
+function cell(p,c){g.fillStyle=c;g.fillRect(p[0]*20+1,p[1]*20+1,18,18)}
+function draw(){
+  g.clearRect(0,0,400,400);
+  snake.forEach(s=>cell(s,'#10261f'));
+  if(food)cell(food,'#c2334d');
+  info.textContent='Score '+score+'  |  Best '+best+(state=='ready'?'  |  Press a direction':state=='over'?'  |  Game over, press to restart':'');
+}
+for(const n in D)document.getElementById(n).onpointerdown=()=>turn(n);
+addEventListener('keydown',e=>{const n={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'}[e.key];if(n){e.preventDefault();turn(n)}});
+let start;
+const c=document.getElementById('c');
+c.onpointerdown=e=>start=[e.clientX,e.clientY];
+c.onpointerup=e=>{if(!start)return;const x=e.clientX-start[0],y=e.clientY-start[1];if(Math.max(Math.abs(x),Math.abs(y))>20)turn(Math.abs(x)>Math.abs(y)?(x>0?'right':'left'):(y>0?'down':'up'))};
+reset();setInterval(step,130);
+</script>
+</body>
+</html>
